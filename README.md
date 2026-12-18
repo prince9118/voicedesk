@@ -74,9 +74,10 @@ A shared public link means anyone can sign up and start calls, and every call sp
 
 | Limit | Default | What the user sees | Enforced in | Setting |
 | --- | --- | --- | --- | --- |
-| Voice calls per user | **3 per rolling 24 hours** | `429 VOICE_LIMIT_REACHED`: "You have used today's calls. You can start another in about N hour(s)." | [`voice.service.ts`](apps/api/src/voice/voice.service.ts) `startVoiceSession` | `VOICE_SESSIONS_PER_USER_PER_DAY` |
-| Voice calls, whole site | **30 per rolling 24 hours** | `429 VOICE_CAPACITY_REACHED`: "Voice calls are at capacity for today." | [`voice.service.ts`](apps/api/src/voice/voice.service.ts) `startVoiceSession` | `VOICE_SESSIONS_PER_DAY` |
-| Call length | **10 minutes** | The assistant says "We've reached the time limit for this call… Goodbye!" and ends the call | [`apps/agent/src/main.ts`](apps/agent/src/main.ts) call timer | `AGENT_MAX_CALL_MINUTES` (1 to 120) |
+| Voice calls per user | **2 per rolling 24 hours** | `429 VOICE_LIMIT_REACHED`: "You have used today's calls. You can start another in about N hour(s)." | [`voice.service.ts`](apps/api/src/voice/voice.service.ts) `startVoiceSession` | `VOICE_SESSIONS_PER_USER_PER_DAY` |
+| Voice calls, whole site | **20 per rolling 24 hours** | `429 VOICE_CAPACITY_REACHED`: "Voice calls are at capacity for today." | [`voice.service.ts`](apps/api/src/voice/voice.service.ts) `startVoiceSession` | `VOICE_SESSIONS_PER_DAY` |
+| Call length | **3 minutes** (so at most 6 minutes of talk per user per day) | The assistant says "We've reached the time limit for this call… Goodbye!" and ends the call | [`apps/agent/src/main.ts`](apps/agent/src/main.ts) call timer | `AGENT_MAX_CALL_MINUTES` (1 to 120) |
+| Reply length | **150 LLM output tokens** per assistant reply | The reply is cut off at the cap | [`apps/agent/src/main.ts`](apps/agent/src/main.ts) `max_completion_tokens` | `AGENT_MAX_REPLY_TOKENS` (32 to 4000) |
 | Sign-ups per IP address | **5 per hour** | `429 RATE_LIMITED`: "Too many attempts. Try again in N minute(s)." | [`rate-limit.ts`](apps/api/src/rate-limit.ts), applied in [`auth.routes.ts`](apps/api/src/auth/auth.routes.ts) | `REGISTRATIONS_PER_IP_PER_HOUR` |
 | Login attempts per IP address | **10 per 15 minutes** | `429 RATE_LIMITED`, same message | [`rate-limit.ts`](apps/api/src/rate-limit.ts), applied in [`auth.routes.ts`](apps/api/src/auth/auth.routes.ts) | `LOGIN_ATTEMPTS_PER_IP_PER_15_MIN` |
 
@@ -206,7 +207,7 @@ Run these from `apps/api`:
 | The web app fails with **`Failed to resolve import "@fontsource…"`** (or any package) | Installed packages no longer match `package.json`, usually after switching branches or discarding changes. Run `npm install` at the repository root. |
 | The call connects but the assistant never speaks | The agent is not running (`cd apps/agent; npm run dev`), or `LIVEKIT_AGENT_NAME` differs between `apps/api/.env` and `apps/agent/.env`. If the agent's log says **"runner initialization timed out"**, the machine was too busy to start the call's process in time; see the next row. |
 | **"Microphone access is blocked"** | Allow the microphone from the icon in the address bar. Browsers only allow microphones on `https://` pages or `localhost`. |
-| **"You have used today's calls"** | The limit is 3 calls per user per 24 hours. Raise `VOICE_SESSIONS_PER_USER_PER_DAY` in `apps/api/.env` for local testing. |
+| **"You have used today's calls"** | The limit is 2 calls per user per 24 hours. Raise `VOICE_SESSIONS_PER_USER_PER_DAY` in `apps/api/.env` for local testing. |
 | The first answer is slow (about 9 to 15 seconds), or the call stays on "connecting" | `npm run dev` starts a fresh agent process for every call, which can time out on a busy machine. Run the agent in production mode instead, which keeps warm processes ready: `cd apps/agent; npx tsx src/main.ts start`. Once warm, an answer that needs a tool starts in about 2.5 seconds. |
 | `npm test` in `apps/api` fails with **"Worker exited unexpectedly"** (seen on Windows, not on Linux CI) | A known intermittent crash of the test runner's worker process; see [Known issues](docs/roadmap.md#known-issues). Run the tests again: a crashed run is always reported as a failure, never as a pass. |
 | The API exits at startup with **"Invalid environment configuration"** | A variable in `.env` is missing or malformed; the message names it. Compare with `.env.example`. |

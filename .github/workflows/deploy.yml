@@ -1,0 +1,99 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  SITE: voicedesk.princechaudhary.xyz
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api, agent, web]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/voicedesk-${{ matrix.app }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/voicedesk-${{ matrix.app }}:latest
+          cache-from: type=gha,scope=voicedesk-${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=voicedesk-${{ matrix.app }}
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      url: https://voicedesk.princechaudhary.xyz
+    permissions:
+      contents: read
+      packages: read
+    env:
+      TARGET: ${{ vars.VM_USER }}@${{ vars.VM_HOST }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VM_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "${{ vars.VM_HOST }}" >> ~/.ssh/known_hosts
+
+      # deploy/.env (secrets and limits) lives only on the VM and is never overwritten here.
+      - name: Upload stack files
+        run: |
+          ssh "$TARGET" "mkdir -p /opt/voicedesk/deploy"
+          scp docker-compose.prod.yml "$TARGET:/opt/voicedesk/"
+          scp deploy/docker-compose.vm.yml "$TARGET:/opt/voicedesk/deploy/"
+          scp deploy/voicedesk.caddy "$TARGET:/etc/caddy/sites/voicedesk.caddy"
+
+      - name: Roll out
+        run: |
+          ssh "$TARGET" bash -s <<SCRIPT
+          set -euo pipefail
+          cd /opt/voicedesk
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          export IMAGE_TAG=${{ github.sha }}
+          C="docker compose -p voicedesk -f docker-compose.prod.yml -f deploy/docker-compose.vm.yml --env-file deploy/.env"
+          \$C pull --quiet
+          \$C up -d --remove-orphans --wait --wait-timeout 240
+          docker logout ghcr.io
+          docker image prune -f
+          \$C ps
+          sudo /usr/bin/systemctl reload caddy
+          SCRIPT
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 20); do
+            # /api/auth/me answers 401 when signed out: proof the API is reachable through Caddy.
+            api=$(curl -s -o /dev/null -w "%{http_code}" "https://$SITE/api/auth/me" || true)
+            if [ "$api" = "401" ] && curl -fsS "https://$SITE/" | grep -q 'id="root"'; then echo ok; exit 0; fi
+            sleep 6
+          done
+          echo "Site did not become healthy"; exit 1

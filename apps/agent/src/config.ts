@@ -18,7 +18,10 @@ const envSchema = z.object({
   AGENT_API_KEY: z.string().min(32),
   // Hard cap on one call's length. Every minute costs speech and model credit, so a forgotten
   // open tab must not run for hours.
-  AGENT_MAX_CALL_MINUTES: z.coerce.number().int().min(1).max(120).default(10),
+  AGENT_MAX_CALL_MINUTES: z.coerce.number().int().min(1).max(120).default(3),
+  // Hard cap on the length of each assistant reply, in LLM output tokens. Spoken answers should be
+  // short anyway; this stops a runaway reply from burning model and text-to-speech credit.
+  AGENT_MAX_REPLY_TOKENS: z.coerce.number().int().min(32).max(4000).default(150),
 });
 
 const parsed = envSchema.safeParse(process.env);

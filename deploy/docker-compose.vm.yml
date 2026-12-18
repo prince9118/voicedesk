@@ -1,0 +1,17 @@
+# Override for the shared VM (princechaudhary.xyz), used by .github/workflows/deploy.yml:
+#   docker compose -f docker-compose.prod.yml -f deploy/docker-compose.vm.yml --env-file deploy/.env up -d
+# Images come from GHCR instead of being built on the VM. Caddy on the VM itself terminates HTTPS
+# (deploy/voicedesk.caddy) and sends /api/* straight to the API, so the API stays one proxy hop from
+# the visitor and TRUST_PROXY=true still yields the real client IP for rate limits.
+services:
+  api:
+    image: ghcr.io/prince9118/voicedesk-api:${IMAGE_TAG:-latest}
+    ports: ["127.0.0.1:4001:4000"]
+  agent:
+    image: ghcr.io/prince9118/voicedesk-agent:${IMAGE_TAG:-latest}
+  web:
+    image: ghcr.io/prince9118/voicedesk-web:${IMAGE_TAG:-latest}
+    environment:
+      DOMAIN: ":80"
+    ports: !override
+      - "127.0.0.1:8081:80"

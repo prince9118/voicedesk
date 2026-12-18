@@ -20,7 +20,10 @@ export default defineAgent({
 
     const session = new voice.AgentSession({
       stt: STT_MODEL,
-      llm: LLM_MODEL,
+      llm: new inference.LLM({
+        model: LLM_MODEL,
+        modelOptions: { max_completion_tokens: config.AGENT_MAX_REPLY_TOKENS },
+      }),
       tts: TTS_MODEL,
       turnHandling: {
         // Predicts whether the user has finished their thought, not just whether they went quiet,

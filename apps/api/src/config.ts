@@ -32,8 +32,8 @@ const envSchema = z.object({
   CORS_ORIGIN: z.url().optional(),
 
   // ---- Usage limits: protect the LiveKit credit and the login endpoints ----
-  VOICE_SESSIONS_PER_USER_PER_DAY: z.coerce.number().int().min(1).default(3),
-  VOICE_SESSIONS_PER_DAY: z.coerce.number().int().min(1).default(30),
+  VOICE_SESSIONS_PER_USER_PER_DAY: z.coerce.number().int().min(1).default(2),
+  VOICE_SESSIONS_PER_DAY: z.coerce.number().int().min(1).default(20),
   REGISTRATIONS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(5),
   LOGIN_ATTEMPTS_PER_IP_PER_15_MIN: z.coerce.number().int().min(1).default(10),
 });

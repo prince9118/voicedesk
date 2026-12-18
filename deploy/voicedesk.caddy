@@ -1,0 +1,18 @@
+# Installed to /etc/caddy/sites/voicedesk.caddy on the shared VM by .github/workflows/deploy.yml.
+# HTTPS is required: browsers only allow microphone access on secure pages.
+voicedesk.princechaudhary.xyz {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:4001
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8081
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}
