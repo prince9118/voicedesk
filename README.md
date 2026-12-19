@@ -179,7 +179,7 @@ cd apps/web;   npm run dev                        # http://localhost:5173
 
 ```powershell
 # Once: create the test database (the tests refuse to run against any database not ending in _test)
-"CREATE DATABASE voicedesk_test;" | docker exec -i voicedesk-postgres psql -U voicedesk -d voicedesk
+CREATE DATABASE voicedesk_test; | docker exec -i voicedesk-postgres psql -U voicedesk -d voicedesk
 
 cd apps/api;   npm test      # real HTTP against a real PostgreSQL; migrations applied automatically
 cd apps/agent; npm test      # the agent's API client (retries, timeouts, cancellation, idempotency) and call summary
